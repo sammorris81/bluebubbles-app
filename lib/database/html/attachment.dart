@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:bluebubbles/helpers/helpers.dart';
 import 'package:bluebubbles/database/html/message.dart';
 import 'package:bluebubbles/database/html/objectbox.dart';
+import 'package:bluebubbles/models/models.dart' show StickerPlacement;
 import 'package:bluebubbles/services/services.dart';
 import 'package:mime_type/mime_type.dart';
 import 'package:passkit/passkit.dart';
@@ -27,6 +28,10 @@ class Attachment {
   bool hasLivePhoto;
   bool isDownloaded;
 
+  /// See io/attachment.dart.
+  String? originalGuid;
+  Map<String, dynamic>? stickerPlacement;
+
   final message = ToOne<Message>();
 
   Attachment({
@@ -46,6 +51,8 @@ class Attachment {
     this.webUrl,
     this.hasLivePhoto = false,
     this.isDownloaded = false,
+    this.stickerPlacement,
+    this.originalGuid,
   });
 
   static Future<Attachment?> findOneAsync(String guid) async => null;
@@ -100,6 +107,8 @@ class Attachment {
       exif: exif is String ? null : exif,
       hasLivePhoto: json["hasLivePhoto"] ?? false,
       isDownloaded: json["isDownloaded"] ?? false,
+      stickerPlacement: StickerPlacement.tryParse(json["stickerPlacement"])?.toMap(),
+      originalGuid: json["originalGuid"],
     );
   }
 
@@ -179,7 +188,23 @@ class Attachment {
 
   /// Mirrors the io/ implementation — HEIC converts to JPEG, everything else
   /// to PNG. Web is deprecated; kept in sync for consistency only.
-  String get convertedExtension => (mimeType?.contains('image/hei') ?? false) ? "jpg" : "png";
+  String get convertedExtension => (mimeType?.contains('image/hei') ?? false) && !isSeeThrough ? "jpg" : "png";
+
+  /// See io/attachment.dart.
+  bool get isSeeThrough {
+    if (mimeType == "image/heic-sequence") return true;
+    final parent = message.target;
+    if (parent == null) return false;
+    return parent.isSticker ||
+        ReactionTypes.isStickerTapback(parent.associatedMessageType) ||
+        parent.attributedBody.any((b) => b.runs.any((r) => r.isEmojiImage && r.attributes!.attachmentGuid == guid));
+  }
+
+  /// See io/attachment.dart.
+  void takeFlagsFrom(Attachment incoming) {
+    hasLivePhoto = hasLivePhoto || incoming.hasLivePhoto;
+    isOutgoing = isOutgoing == true || incoming.isOutgoing == true;
+  }
 
   String get convertedPath => "$path.$convertedExtension";
 
@@ -208,6 +233,7 @@ class Attachment {
     attachment1.transferName ??= attachment2.transferName;
     attachment1.uti ??= attachment2.uti;
     attachment1.webUrl ??= attachment2.webUrl;
+    attachment1.stickerPlacement ??= attachment2.stickerPlacement;
     attachment1.metadata = mergeTopLevelDicts(attachment1.metadata, attachment2.metadata);
     attachment1.exif = mergeTopLevelDicts(attachment1.exif, attachment2.exif);
     if (attachment2.hasLivePhoto) {
@@ -235,6 +261,8 @@ class Attachment {
         "exif": jsonEncode(exif),
         "hasLivePhoto": hasLivePhoto,
         "isDownloaded": isDownloaded,
+        if (stickerPlacement != null) "stickerPlacement": stickerPlacement,
+        if (originalGuid != null) "originalGuid": originalGuid,
       };
 
   bool get _isPortrait {

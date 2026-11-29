@@ -1,8 +1,5 @@
-import 'dart:ffi';
-
-import 'package:ffi/ffi.dart';
+import 'package:bluebubbles/helpers/backend/windows_ffi/windows_ffi.dart';
 import 'package:flutter/material.dart';
-import 'package:win32/win32.dart';
 
 /// How a Windows notification looks under the user's Personalization settings, for the desktop settings' preview.
 /// The accent mix and overlays were measured against a real notification on Windows 11 (dark mode, accent on Start
@@ -56,35 +53,12 @@ class WindowsToastTheme {
     );
   }
 
-  static int? _dword(String key, String value) => using((arena) {
-    final data = arena<Uint32>();
-    final size = arena<Uint32>()..value = sizeOf<Uint32>();
-    final result = RegGetValue(
-      HKEY_CURRENT_USER,
-      arena.pcwstr(key),
-      arena.pcwstr(value),
-      RRF_RT_REG_DWORD,
-      null,
-      data.cast(),
-      size,
-    );
-    return result == ERROR_SUCCESS ? data.value : null;
-  });
+  static int? _dword(String key, String value) => readRegistryDword(key, value);
 
   /// The accent shade Start, the taskbar and notifications are drawn in: the sixth of the eight in AccentPalette
-  static Color? _accentShade() => using((arena) {
-    final data = arena<Uint8>(32);
-    final size = arena<Uint32>()..value = 32;
-    final result = RegGetValue(
-      HKEY_CURRENT_USER,
-      arena.pcwstr(r'Software\Microsoft\Windows\CurrentVersion\Explorer\Accent'),
-      arena.pcwstr('AccentPalette'),
-      RRF_RT_REG_BINARY,
-      null,
-      data.cast(),
-      size,
-    );
-    if (result != ERROR_SUCCESS || size.value < 24) return null;
+  static Color? _accentShade() {
+    final data = readRegistryBinary(r'Software\Microsoft\Windows\CurrentVersion\Explorer\Accent', 'AccentPalette', 32);
+    if (data == null || data.length < 24) return null;
     return Color.fromARGB(255, data[20], data[21], data[22]);
-  });
+  }
 }

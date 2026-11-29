@@ -118,6 +118,18 @@ class Chat {
   /// JSON list of the draft's runs over [textFieldText].
   String? textFieldRuns;
   List<String> textFieldAttachments = [];
+
+  /// See io/chat.dart — the group photo the app already knows about, so resends of it can be dropped.
+  String? knownGroupPhotoGuid;
+  String? serverGroupPhotoGuid;
+
+  /// See io/chat.dart — [handles] with duplicate addresses removed.
+  List<Handle> get people => peopleIn(handles);
+
+  static List<Handle> peopleIn(Iterable<Handle> handles) {
+    final seen = <String>{};
+    return handles.where((h) => seen.add(h.address)).toList();
+  }
   final dbLatestMessage = ToOne<Message>();
   DateTime? dbOnlyLatestMessageDate;
 
@@ -189,6 +201,8 @@ class Chat {
     this.textFieldText,
     this.textFieldRuns,
     this.textFieldAttachments = const [],
+    this.knownGroupPhotoGuid,
+    this.serverGroupPhotoGuid,
     this.dateDeleted,
     this.style,
     this.lockChatName = false,
@@ -241,6 +255,9 @@ class Chat {
       wallpaperType: json["wallpaperType"],
       dynamicWallpaperId: json["dynamicWallpaperId"],
       dynamicWallpaperConfig: json["dynamicWallpaperConfig"],
+      knownGroupPhotoGuid: json["knownGroupPhotoGuid"],
+      serverGroupPhotoGuid: json["serverGroupPhotoGuid"] ?? groupPhotoGuidInProperties(json["properties"]),
+      textFieldRuns: json["textFieldRuns"],
     );
     _WebChatOverrides.apply(chat);
     return chat;
@@ -294,14 +311,15 @@ class Chat {
     bool updateLatestMessage = false,
     bool updateCustomThemes = false,
     bool updateWallpaperSettings = false,
+    bool updateKnownGroupPhotoGuid = false,
   }) async {
     _WebChatOverrides.save(this);
     return this;
   }
 
-  Future<Chat> togglePinAsync(bool isPinned) async {
+  Future<Chat> togglePinAsync(bool isPinned, {int? pinIndex}) async {
     this.isPinned = isPinned;
-    pinIndex = null;
+    this.pinIndex = isPinned ? pinIndex : null;
     await saveAsync(updateIsPinned: true, updatePinIndex: true);
     return this;
   }
@@ -334,7 +352,7 @@ class Chat {
   /// Mirrors io/chat.dart — the DB write is a no-op on web, but the
   /// notification-clearing and server mark-read/unread calls still apply.
   Future<Chat> toggleHasUnreadAsync(bool hasUnread,
-      {bool force = false, bool clearLocalNotifications = true, bool privateMark = true}) async {
+      {bool force = false, bool clearLocalNotifications = true, bool privateMark = true, int? readBefore}) async {
     if (hasUnreadMessage == hasUnread && !force) return this;
     hasUnreadMessage = hasUnread;
     await saveAsync(updateHasUnreadMessage: true);
@@ -448,7 +466,7 @@ class Chat {
       return true;
     }
     return !SettingsSvc.settings.notifyReactions.value &&
-        ReactionTypes.toList().contains(message?.associatedMessageType ?? "");
+        message != null && ReactionTypes.isTapbackType(message.associatedMessageType);
   }
 
   static void unDelete(Chat chat) {
@@ -459,8 +477,11 @@ class Chat {
     return;
   }
 
+  /// See io/chat.dart. Web has no local notifications to clear, so a partial read is never handled here.
+  Future<bool> clearNotificationsForPartialRead(int? readBefore) async => false;
+
   Chat toggleHasUnread(bool hasUnread,
-      {bool force = false, bool clearLocalNotifications = true, bool privateMark = true}) {
+      {bool force = false, bool clearLocalNotifications = true, bool privateMark = true, int? readBefore}) {
     if (hasUnreadMessage == hasUnread && !force) return this;
     if (!ChatsSvc.isChatActive(guid) || !hasUnread || force) {
       hasUnreadMessage = hasUnread;
@@ -733,7 +754,7 @@ class Chat {
 
   bool get isIMessage => !isTextForwarding && !isSMS;
 
-  bool get isGroup => participants.length > 1 || style == 43;
+  bool get isGroup => style != null ? style == 43 : Chat.peopleIn(participants).length > 1;
 
   Chat merge(Chat other) {
     id ??= other.id;
@@ -745,6 +766,7 @@ class Chat {
       textFieldText = other.textFieldText;
       textFieldRuns = other.textFieldRuns;
     }
+    knownGroupPhotoGuid ??= other.knownGroupPhotoGuid;
     if (textFieldAttachments.isEmpty) {
       textFieldAttachments.addAll(other.textFieldAttachments);
     }
@@ -805,6 +827,9 @@ class Chat {
         "_customAvatarPath": _customAvatarPath.value,
         "_customBackgroundPath": _customBackgroundPath.value,
         "_pinIndex": _pinIndex.value,
+        "knownGroupPhotoGuid": knownGroupPhotoGuid,
+        "serverGroupPhotoGuid": serverGroupPhotoGuid,
+        "textFieldRuns": textFieldRuns,
         "autoSendReadReceipts": autoSendReadReceipts!,
         "autoSendTypingIndicators": autoSendTypingIndicators!,
         "dateDeleted": dateDeleted?.millisecondsSinceEpoch,

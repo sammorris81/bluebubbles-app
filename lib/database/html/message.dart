@@ -6,7 +6,7 @@ import 'package:bluebubbles/database/html/attachment.dart';
 import 'package:bluebubbles/database/html/chat.dart';
 import 'package:bluebubbles/database/html/handle.dart';
 import 'package:bluebubbles/database/html/objectbox.dart';
-import 'package:bluebubbles/database/models.dart' show AttributedBody, MessageSummaryInfo, PayloadData;
+import 'package:bluebubbles/database/models.dart' show AttributedBody, MessageSummaryInfo, PayloadData, PayloadDataAppSession;
 import 'package:bluebubbles/services/services.dart';
 import 'package:bluebubbles/utils/logger/logger.dart';
 import 'package:collection/collection.dart';
@@ -409,6 +409,39 @@ class Message {
   bool get isGroupPhotoEvent => itemType == 3 && (groupActionType ?? 0) > 0;
 
   bool get isGroupPhotoRemoved => itemType == 3 && groupActionType == 2;
+
+  bool get isGroupPhotoChanged => itemType == 3 && groupActionType == 1;
+
+  /// See io/message.dart.
+  bool get isGroupPhotoState => itemType == 3 && groupActionType == 3;
+
+  /// Query conditions only exist natively; on web these are inert stand-ins (see `objectbox.dart`'s `Temp`).
+  static dynamic get reactionCondition => Temp();
+  static dynamic get notReactionCondition => Temp();
+
+  /// See io/message.dart.
+  void takeOmittableFieldsFrom(Message incoming) {
+    final sameContent = (incoming.text ?? text) == text &&
+        (incoming.dateEdited ?? dateEdited)?.millisecondsSinceEpoch == dateEdited?.millisecondsSinceEpoch;
+    if (incoming.attributedBody.isNotEmpty || !sameContent) attributedBody = incoming.attributedBody;
+    if (incoming.messageSummaryInfo.isNotEmpty || !sameContent) messageSummaryInfo = incoming.messageSummaryInfo;
+    if (incoming.payloadData.hasAppSession || !payloadData.hasAppSession) {
+      payloadData = incoming.payloadData ?? payloadData;
+    }
+    threadOriginatorPart = incoming.threadOriginatorPart ?? threadOriginatorPart;
+    datePlayed = incoming.datePlayed ?? datePlayed;
+    country = incoming.country ?? country;
+  }
+
+  /// See io/message.dart.
+  bool fillsGapsIn(Message stored) =>
+      (attributedBody.isNotEmpty && stored.attributedBody.isEmpty) ||
+      (messageSummaryInfo.isNotEmpty && stored.messageSummaryInfo.isEmpty) ||
+      (payloadData != null && stored.payloadData == null) ||
+      (payloadData.hasAppSession && !stored.payloadData.hasAppSession) ||
+      (threadOriginatorPart != null && stored.threadOriginatorPart == null) ||
+      (datePlayed != null && stored.datePlayed == null) ||
+      (country != null && stored.country == null);
 
   bool isNewerThan(Message other) {
     if (error == 0 && other.error != 0) return false;
