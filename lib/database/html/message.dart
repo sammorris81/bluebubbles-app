@@ -44,6 +44,7 @@ class Message {
   String? associatedMessageGuid;
   int? associatedMessagePart;
   String? associatedMessageType;
+  String? associatedMessageEmoji;
   String? expressiveSendStyleId;
   String? errorMessage;
   bool hasEffectPlayed;
@@ -116,6 +117,7 @@ class Message {
     this.associatedMessageGuid,
     this.associatedMessagePart,
     this.associatedMessageType,
+    this.associatedMessageEmoji,
     this.expressiveSendStyleId,
     Handle? handle,
     this.hasEffectPlayed = false,
@@ -211,6 +213,7 @@ class Message {
       associatedMessagePart: json["associatedMessagePart"] ??
           int.tryParse(json["associatedMessageGuid"].toString().replaceAll("p:", "").split("/").first),
       associatedMessageType: json["associatedMessageType"],
+      associatedMessageEmoji: json["associatedMessageEmoji"],
       expressiveSendStyleId: json["expressiveSendStyleId"],
       handle: json['handle'] != null ? Handle.fromMap(json['handle']) : null,
       hasAttachments: attachments.isNotEmpty || json['hasAttachments'] == true,
@@ -334,6 +337,8 @@ class Message {
     }
   }
 
+  static Message? findRemovedStickerTapback(Message removal) => null;
+
   static List<Message> find() {
     return [];
   }
@@ -435,6 +440,9 @@ class Message {
 
     return false;
   }
+
+  /// A tapback or sticker on another message; see the io [Message.isReaction].
+  bool get isReaction => associatedMessageGuid != null && ReactionTypes.isReactionType(associatedMessageType);
 
   String get interactiveText {
     String text = "";
@@ -772,6 +780,7 @@ class Message {
       "associatedMessageGuid": associatedMessageGuid,
       "associatedMessagePart": associatedMessagePart,
       "associatedMessageType": associatedMessageType,
+      "associatedMessageEmoji": associatedMessageEmoji,
       "expressiveSendStyleId": expressiveSendStyleId,
       "handle": handle?.toMap(),
       "hasAttachments": hasAttachments,
