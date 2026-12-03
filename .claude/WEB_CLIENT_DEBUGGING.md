@@ -78,6 +78,22 @@ There is no committed collector script for that endpoint — write a small local
 server if you want to use it again (a `ThreadingHTTPServer` that just logs the POST body
 is enough); it isn't part of the repo since it's a personal debugging aid, not app code.
 
+## Keeping web compiling after an upstream merge
+
+Upstream doesn't build web, so every upstream merge breaks the web compile the same two ways. `flutter analyze`
+won't catch either (it only checks the native side of conditional imports); only `flutter build web` does.
+
+- **New members on `lib/database/io/*` entities** that shared code uses: mirror them in `lib/database/html/*`
+  (or `lib/models/html/contact_v2.dart`), and add any new `Chat_`/`Message_` query fields to the `Temp` stubs
+  in `html/objectbox.dart`. One missing getter (e.g. `Chat.people`) cascades into dozens of type errors, so
+  fix the "isn't defined" errors first and rebuild before chasing the rest.
+- **`dart:ffi` / `win32` in a shared file**: move the Win32 calls into `lib/helpers/backend/windows_ffi/`
+  (io implementation plus web no-op stubs) instead of importing ffi directly.
+- Split files the fork owns (`chat_stats_queries_io.dart`/`_web.dart`, `local_search_io.dart`) get upstream's
+  changes to the original file ported by hand, and the web stub's signatures updated to match.
+
+Upstream also moved CI to Flutter 3.50.0 (Dart 3.14) in Nov 2026; 3.47.x no longer resolves the pubspec.
+
 ## The two web failure modes, and how to tell them apart
 
 Almost every web-only bug found so far is one of two shapes. Recognising which one you are

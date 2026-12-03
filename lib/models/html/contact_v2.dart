@@ -141,8 +141,9 @@ class ContactV2 {
 
   /// Formats this contact for the server upload API.
   /// Field names match what the server expects (and sends back on fetch).
-  Map<String, dynamic> toServerMap() {
+  Map<String, dynamic> toServerMap({required String deviceId}) {
     return {
+      'externalId': '$deviceId:$nativeContactId',
       'displayName': displayName,
       'firstName': firstName,
       'lastName': lastName,

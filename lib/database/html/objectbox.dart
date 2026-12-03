@@ -99,6 +99,8 @@ class ToOne<EntityT> {
 
   int get targetId => 0;
 
+  set targetId(int id) {}
+
   bool get hasValue => target != null;
 }
 
@@ -132,10 +134,6 @@ class Store {
   R runInTransaction<R>(TxMode mode, R Function() fn) => throw Exception('Unsupported Platform');
 
   void close() => throw Exception('Unsupported Platform');
-
-  dynamic get reference => throw Exception('Unsupported Platform');
-
-  Store.fromReference(dynamic _, dynamic _);
 
   Store.attach(dynamic _, String? directoryPath, {bool queriesCaseSensitiveDefault = true});
 }
@@ -255,6 +253,10 @@ class Attachment_ {
 
 /// [Chat] entity fields to define ObjectBox queries.
 class Chat_ {
+  static final isPinned = Temp();
+
+  static final pinIndex = Temp();
+
   static final id = Temp();
 
   static final guid = Temp();
@@ -293,6 +295,8 @@ class ThemeStruct_ {
 }
 
 class Message_ {
+  static final associatedMessageEmoji = Temp();
+
   /// see [Message.id]
   static final id = Temp();
 
