@@ -31,10 +31,16 @@ Sam runs this on the **app LXC** (where `~/bluebubbles-app` lives); the output i
 already hard-codes `<base href="/web/">`.
 
 ```
-cd ~/bluebubbles-app && git restore pubspec.lock && git checkout master && git pull \
+cd ~/bluebubbles-app && git checkout master && git pull \
   && rm -f .dart_tool/package_graph.json && flutter pub get && flutter build web --release \
   && rsync -a --delete build/web/ /var/www/bluebubbles/web/
 ```
+
+The app LXC's Flutter (`~/flutter`, owned by Sam, no sudo needed) must match the
+`FLUTTER_VERSION` in `.github/workflows/pr-check.yml` (3.50.x as of 2026-12). An older
+Flutter rewrites `pubspec.lock` during `pub get`, which then blocks the next `git pull`.
+When CI bumps Flutter, update the server with `cd ~/flutter && git fetch --tags && git checkout <version>`
+and run `flutter --version` once.
 
 To deploy a branch before it merges, swap `git checkout master && git pull` for
 `git fetch origin && git checkout <branch> && git pull`.
