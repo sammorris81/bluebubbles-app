@@ -231,7 +231,10 @@ class Message {
       wasDeliveredQuietly: json['wasDeliveredQuietly'] ?? false,
       didNotifyRecipient: json['didNotifyRecipient'] ?? false,
       isBookmarked: json['isBookmarked'] ?? false,
-    );
+    )
+      // The UI reads a message's attachments from dbAttachments (the ObjectBox relation on io/). Web has no DB to
+      // link them, so without this every photo or file loaded from the server was dropped before rendering.
+      ..dbAttachments.addAll(attachments);
   }
 
   Message save({Chat? chat, bool updateIsBookmarked = false}) {
