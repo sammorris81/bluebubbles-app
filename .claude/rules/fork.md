@@ -27,7 +27,8 @@ in `.claude/CLAUDE.md` and `rules/git.md` means the fork's `master`.
 ## Deploying the web build
 
 Sam runs this on the **app LXC** (where `~/bluebubbles-app` lives); the output is served at
-`https://bb.samanvl.xyz/web/`. No `--base-href` is needed because `web/index.html`
+`https://bluebubbles.samanvl.xyz/web/` (public, via the Cloudflare tunnel on the app LXC; `bb.samanvl.xyz`
+still works on the home network only). No `--base-href` is needed because `web/index.html`
 already hard-codes `<base href="/web/">`.
 
 ```
