@@ -302,9 +302,6 @@ class SocketService {
         .setQuery({"guid": password})
         .setTransports(['websocket', 'polling'])
         .setExtraHeaders(HttpSvc.headers)
-        // WebsocketAdapter allows socket io client
-        // to trust user certificates on Android
-        .setHttpClientAdapter(WebsocketAdapter())
         // Disable so that we can create the listeners first
         .disableAutoConnect()
         // Required for the socket to be restartable at all. Without it, `io()`
@@ -322,6 +319,10 @@ class SocketService {
         .enableReconnection()
         .setReconnectionDelay(_reconnectDelay.inMilliseconds)
         .setReconnectionDelayMax(_reconnectDelayMax.inMilliseconds);
+    // WebsocketAdapter lets the socket trust user certificates on Android. It is built on dart:io, which
+    // throws on web, and socket_io_client >= 3.1.5 calls it there before falling back to the browser's
+    // WebSocket, so the throw fails every connection attempt. Web uses the default connector instead.
+    if (!kIsWeb) options.setHttpClientAdapter(WebsocketAdapter());
     final s = io(serverAddress, options.build());
     socket = s;
 
