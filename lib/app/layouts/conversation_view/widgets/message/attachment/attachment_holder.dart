@@ -51,10 +51,15 @@ class _AttachmentHolderState extends State<AttachmentHolder> with ThemeHelpers {
   Message get message => controller.message;
   Message? get newerMessage => controller.newMessage;
 
-  Attachment get attachment =>
-      message.dbAttachments.firstWhereOrNull((e) => e.id == part.attachments.first.id) ??
-      MessagesSvc(_chatGuid).struct.attachments.firstWhereOrNull((e) => e.id == part.attachments.first.id) ??
-      part.attachments.first;
+  Attachment get attachment {
+    final original = part.attachments.first;
+    // Match by DB id where there is one. Web has no DB, so every attachment's id is null there: matching on id
+    // alone handed each part the message's first attachment, so later photos never downloaded.
+    bool matches(Attachment e) => original.id != null ? e.id == original.id : e.guid == original.guid;
+    return message.dbAttachments.firstWhereOrNull(matches) ??
+        MessagesSvc(_chatGuid).struct.attachments.firstWhereOrNull(matches) ??
+        original;
+  }
 
   String? get audioTranscript => getAudioTranscriptsFromAttributedBody(message.attributedBody)[part.part];
 
