@@ -37,5 +37,10 @@ cd ~/bluebubbles-app && git restore pubspec.lock && git checkout master && git p
 ```
 
 To deploy a branch before it merges, swap `git checkout master && git pull` for
-`git fetch origin && git checkout <branch> && git pull`. `main.dart.js` has no
-cache header, so hard-reload the browser after a deploy.
+`git fetch origin && git checkout <branch> && git pull`.
+
+The local nginx (`/etc/nginx/sites-available/bluebubbles`, port 8080 on the app LXC) sends
+`Cache-Control: no-cache` for `index.html`, `main.dart.js`, `flutter_bootstrap.js`,
+`flutter_service_worker.js`, `manifest.json` and `version.json`, so a normal reload picks up a
+new deploy (no hard-reload needed). Cache headers belong there, not in Nginx Proxy Manager,
+which runs on a separate LXC and passes them through.
