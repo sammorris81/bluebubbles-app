@@ -97,7 +97,7 @@ class NavigatorService {
   double ratio(BuildContext context) => (_widthChatListLeft ?? context.width) / context.width;
 
   bool isAvatarOnly(BuildContext context) =>
-      (kIsDesktop || kIsWeb) && isTabletMode(context) && (_widthChatListLeft ?? context.width) < 300;
+      (kIsDesktop || kIsWeb) && isTabletMode(context) && (_widthChatListLeft ?? context.width) < 200;
 
   static PageRoute _instantRoute(Widget widget) => PageRouteBuilder(
         pageBuilder: (_, _, _) => widget,
