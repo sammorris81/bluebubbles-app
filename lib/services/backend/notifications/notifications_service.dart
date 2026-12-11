@@ -219,17 +219,6 @@ class NotificationsService {
     return true;
   }
 
-  /// The message's sender. On web a handle parsed from a socket payload has no contacts attached, so its display
-  /// name is the raw address; use the in-memory handle for the same address, which the contact sync populated.
-  Handle? _senderHandle(Chat chat, Message message) {
-    final handle = message.handleRelation.target;
-    if (!kIsWeb || handle == null || handle.contactsV2.isNotEmpty) return handle;
-    bool known(Handle h) => h.address == handle.address && h.contactsV2.isNotEmpty;
-    return ChatsSvc.findChatByGuid(chat.guid)?.handles.firstWhereOrNull(known) ??
-        ChatsSvc.webCachedHandles.firstWhereOrNull(known) ??
-        handle;
-  }
-
   Future<void> createNotification(Chat chat, Message message) async {
     if (GetIt.I.isRegistered<LifecycleService>()) {
       await GetIt.I.isReady<LifecycleService>();
@@ -238,7 +227,7 @@ class NotificationsService {
     if (chat.shouldMuteNotification(message) || message.isFromMe!) return;
     final isGroup = chat.isGroup;
     final guid = chat.guid;
-    final contactName = _senderHandle(chat, message)?.displayName ?? "Unknown";
+    final contactName = message.senderHandle?.displayName ?? "Unknown";
     final title = isGroup ? (ChatsSvc.getChatState(chat.guid)?.title.value ?? chat.getTitle()) : contactName;
     final text = hideContent ? "iMessage" : message.getNotificationText();
     final isReaction = message.isReaction;
