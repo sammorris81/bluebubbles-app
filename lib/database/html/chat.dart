@@ -428,10 +428,21 @@ class Chat {
     }
   }
 
+  /// Mirrors io/chat.dart's unknown-sender check (`handles.first.contactsV2.isEmpty`). Web used `Handle.contacts`,
+  /// which is always empty there, so every 1:1 chat counted as unknown and was muted. A handle parsed from a socket
+  /// payload has no contacts attached, so also check the in-memory handles the contact sync populates.
+  bool get _isUnknownSender {
+    if (participants.length != 1) return false;
+    final handle = participants.first;
+    if (handle.contactsV2.isNotEmpty) return false;
+    bool known(dynamic h) => h.address == handle.address && (h.contactsV2 as Iterable).isNotEmpty;
+    final loaded = ChatsSvc.findChatByGuid(guid);
+    if (loaded != null && loaded.handles.any(known)) return false;
+    return !ChatsSvc.webCachedHandles.any(known);
+  }
+
   bool shouldMuteNotification(Message? message) {
-    if (SettingsSvc.settings.filterUnknownSenders.value &&
-        participants.length == 1 &&
-        participants[0].contacts.isEmpty) {
+    if (SettingsSvc.settings.filterUnknownSenders.value && _isUnknownSender) {
       return true;
     } else if (SettingsSvc.settings.globalTextDetection.value.isNotEmpty) {
       List<String> text = SettingsSvc.settings.globalTextDetection.value.split(",");

@@ -232,6 +232,7 @@ class NotificationsService {
     final text = hideContent ? "iMessage" : message.getNotificationText();
     final isReaction = message.isReaction;
 
+    if (kIsWeb) Logger.info('Web notification permission: ${Notification.permission}', tag: 'NotificationsService');
     if (kIsWeb && Notification.permission == "granted") {
       final chatIcon = await avatarAsBytes(chat: chat, quality: 256);
       final notif =
@@ -239,6 +240,7 @@ class NotificationsService {
       notif.onClick.listen((event) async {
         await IntentsSvc.openChat(guid, isInitialIntent: false);
       });
+      Logger.info('Web notification shown for ${message.guid}', tag: 'NotificationsService');
     } else if (kIsDesktop) {
       // Avatar loading is deferred to _buildAndShowToast — don't load it here.
       _lock.synchronized(
@@ -292,6 +294,8 @@ class NotificationsService {
   }
 
   Future<void> tryCreateNewMessageNotification(Message message, Chat chat) async {
+    void skip(String reason) => Logger.info('Not notifying for ${message.guid}: $reason', tag: 'NotificationsService');
+
     if ((message.isFromMe ?? false) || !message.handleRelation.hasValue) {
       if (!(message.isFromMe ?? false) && !message.handleRelation.hasValue) {
         Logger.error(
@@ -302,12 +306,12 @@ class NotificationsService {
       }
       return;
     }
-    if (message.isKeptAudio) return;
+    if (message.isKeptAudio) return skip('kept audio');
     // Already read on another device, e.g. a message the socket missed that arrived late.
-    if (message.dateRead != null) return;
-    if (chat.shouldMuteNotification(message)) return;
+    if (message.dateRead != null) return skip('already read (dateRead=${message.dateRead})');
+    if (chat.shouldMuteNotification(message)) return skip('chat is muted or filtered');
     if (!headless && LifecycleSvc.isAlive) {
-      if (ChatsSvc.isChatActive(chat.guid)) return;
+      if (ChatsSvc.isChatActive(chat.guid)) return skip('chat is open and the app is in use');
       // Desktop and web always notify for inactive chats; this chat-list suppression is mobile-only (its
       // "Send Notifications on Chat List" toggle is hidden on desktop and web).
       if (!kIsDesktop &&
@@ -315,10 +319,11 @@ class NotificationsService {
           ChatsSvc.activeChat == null &&
           NavigationSvc.onChatList &&
           !SettingsSvc.settings.notifyOnChatList.value) {
-        return;
+        return skip('on the chat list');
       }
     }
 
+    Logger.info('Notifying for ${message.guid} (app in use: ${LifecycleSvc.isAlive})', tag: 'NotificationsService');
     await createNotification(chat, message);
   }
 

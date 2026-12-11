@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:logger/logger.dart';
 import 'package:path/path.dart';
 import 'package:universal_io/io.dart';
+import 'package:universal_html/html.dart' as html show window;
 import 'package:get_it/get_it.dart';
 
 // ignore: library_prefixes
@@ -62,8 +63,19 @@ class BaseLogger {
     return FileOutputWrapper(baseFileOutput);
   }();
 
+  /// Web release builds have no log file and no console output, so logs are invisible. Setting
+  /// `localStorage['bb-console-log'] = 'true'` in the browser console (then reloading) prints them to the console.
+  static bool get webConsoleLogging {
+    if (!kIsWeb) return false;
+    try {
+      return html.window.localStorage['bb-console-log'] == 'true';
+    } catch (_) {
+      return false;
+    }
+  }
+
   LoggerFactory.LogOutput get defaultOutput {
-    List<LogOutput> outputs = kDebugMode ? [DebugConsoleOutput()] : [];
+    List<LogOutput> outputs = kDebugMode || webConsoleLogging ? [DebugConsoleOutput()] : [];
     if (!kIsWeb) outputs.add(fileOutput);
     return LoggerFactory.MultiOutput(outputs);
   }
