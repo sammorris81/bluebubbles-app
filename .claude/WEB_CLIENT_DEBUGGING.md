@@ -873,6 +873,11 @@ checked visually. Check visibility before trusting a "nothing happened" screensh
   Cloudflare Access the manifest request hit the login page and Chrome made a plain shortcut instead of an installed
   PWA (notifications then show as Chrome's). Reinstall the PWA after deploying.
 - If notifications still never appear, first check OS-level notification permission for the browser.
+- "Filter Unknown Senders" muted every 1:1 chat on web: `Chat.shouldMuteNotification` (html) checked
+  `Handle.contacts`, which is always `[]` on web. It now checks `contactsV2` on the chat's handle, the loaded chat's
+  handles and `ChatsSvc.webCachedHandles` (a socket-parsed handle has no contacts attached).
+- Web release builds print no logs. Run `localStorage['bb-console-log'] = 'true'` in the browser console and reload
+  to send logs to the console. Set the level in Settings > Troubleshooting. `NotificationsService` logs why it skips.
 
 ## Suggested order to keep working
 
