@@ -352,7 +352,9 @@ extension MessageNotificationExtension on Message {
       return cached.firstWhereOrNull((h) => h.address == handle.address && h.contactsV2.isNotEmpty) ?? handle;
     }
     if (handleId == null || handleId == 0) return null;
-    return cached.firstWhereOrNull((h) => h.originalROWID == handleId);
+    final byId = cached.firstWhereOrNull((h) => h.originalROWID == handleId);
+    if (byId == null || byId.contactsV2.isNotEmpty) return byId;
+    return cached.firstWhereOrNull((h) => h.address == byId.address && h.contactsV2.isNotEmpty) ?? byId;
   }
 
   /// The guids of the Genmoji drawn inside their part's text.
