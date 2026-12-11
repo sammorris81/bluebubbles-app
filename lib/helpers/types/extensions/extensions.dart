@@ -9,6 +9,7 @@ import 'package:bluebubbles/utils/logger/logger.dart';
 import 'package:collection/collection.dart';
 import 'package:faker/faker.dart';
 import 'package:get/get.dart';
+import 'package:get_it/get_it.dart';
 
 extension DateHelpers on DateTime {
   bool isToday() {
@@ -339,6 +340,21 @@ extension RandomListChoice<E> on List<E> {
 }
 
 extension MessageNotificationExtension on Message {
+  /// The message's sender for display. On web there is no DB to link a message to its handle: a message loaded
+  /// without a `handle` object (e.g. a chat's latest message) has none, and one parsed from a socket payload has no
+  /// contacts attached. Fall back to the in-memory handle the chat list and contact sync populated.
+  Handle? get senderHandle {
+    final handle = handleRelation.target;
+    if (!kIsWeb || (handle != null && handle.contactsV2.isNotEmpty)) return handle;
+    if (!GetIt.I.isRegistered<ChatsService>()) return handle;
+    final cached = ChatsSvc.webCachedHandles;
+    if (handle != null) {
+      return cached.firstWhereOrNull((h) => h.address == handle.address && h.contactsV2.isNotEmpty) ?? handle;
+    }
+    if (handleId == null || handleId == 0) return null;
+    return cached.firstWhereOrNull((h) => h.originalROWID == handleId);
+  }
+
   /// The guids of the Genmoji drawn inside their part's text.
   Set<String?> get inlineAttachmentGuids =>
       attributedBody.firstOrNull?.inlineRuns.map((r) => r.attributes!.attachmentGuid).toSet() ?? const {};
@@ -426,9 +442,9 @@ extension MessageNotificationExtension on Message {
 
       final String sender = !withSender
           ? ""
-          : isFromMe! || handleRelation.target == null
+          : isFromMe! || senderHandle == null
               ? "You: "
-              : (hideContactInfo ? "Someone: " : "${handleRelation.target?.displayName ?? "Someone"}: ");
+              : (hideContactInfo ? "Someone: " : "${senderHandle?.displayName ?? "Someone"}: ");
 
       if (isInteractive) {
         return "$sender$_interactivePreviewText";
@@ -480,7 +496,7 @@ extension MessageNotificationExtension on Message {
         // It's a reaction message, get the sender
         String reactionSender = isFromMe!
             ? 'You'
-            : (hideContactInfo ? "Someone" : (handleRelation.target?.reactionDisplayName ?? "Someone"));
+            : (hideContactInfo ? "Someone" : (senderHandle?.reactionDisplayName ?? "Someone"));
         // fetch the associated message object
         Message? associatedMessage = Message.findOne(guid: associatedMessageGuid);
         if (associatedMessage != null) {
