@@ -24,8 +24,16 @@ class LifecycleService with WidgetsBindingObserver {
   bool windowFocused = true;
   bool? wasActiveAliveBefore;
 
+  /// On web, the page only counts as in use while it is visible *and* focused. A tab that is visible but behind
+  /// another window (or a PWA window that isn't the active window) is treated as away, so new messages still notify
+  /// and aren't marked read on the server, which lets the user's other devices alert.
+  /// [webFocused] follows Flutter's lifecycle events, since web reports focus loss as `inactive`.
+  bool get _webInUse => !(window.document.hidden ?? false) && webFocused;
+
+  bool webFocused = true;
+
   bool get isAlive {
-    if (kIsWeb) return !(window.document.hidden ?? false);
+    if (kIsWeb) return _webInUse;
     if (kIsDesktop) return windowFocused;
     // Headless isolates may not have a widgets binding (e.g. the GlobalIsolate),
     // where touching WidgetsBinding.instance throws — rely on the port marker only.
@@ -44,7 +52,7 @@ class LifecycleService with WidgetsBindingObserver {
   /// direction, e.g. dropping a push notification because the UI is expected to
   /// receive the message over the socket instead.
   bool get isForeground {
-    if (kIsWeb) return !(window.document.hidden ?? false);
+    if (kIsWeb) return _webInUse;
     if (kIsDesktop) return windowFocused;
     if (headless) return false;
     return WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
@@ -100,6 +108,8 @@ class LifecycleService with WidgetsBindingObserver {
     // Add the new state
     statesSinceLastResume.add(state);
 
+    if (kIsWeb) webFocused = state == AppLifecycleState.resumed;
+
     if (state == AppLifecycleState.resumed) {
       // If we resumed before the pause-initiated isolate drain finished, cancel
       // it so foreground sends/receives aren't rejected (Android-only drain).
@@ -129,6 +139,11 @@ class LifecycleService with WidgetsBindingObserver {
       }
 
       open();
+    } else if (kIsWeb && state == AppLifecycleState.inactive) {
+      // Flutter web reports a visible but unfocused window as `inactive`. Treat it as away for the active chat only
+      // (no other teardown), so messages arriving in the open chat notify instead of being marked read. Focusing the
+      // window again fires `resumed`, which marks the active chat read via StartupTasks.onAppResume.
+      if (GetIt.I.isRegistered<ChatsService>()) ChatsSvc.setActiveToDead();
     } else if (state != AppLifecycleState.inactive) {
       if (isBubble) {
         closeBubble();

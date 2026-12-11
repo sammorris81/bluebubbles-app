@@ -308,8 +308,10 @@ class NotificationsService {
     if (chat.shouldMuteNotification(message)) return;
     if (!headless && LifecycleSvc.isAlive) {
       if (ChatsSvc.isChatActive(chat.guid)) return;
-      // Desktop always notifies for inactive chats; this chat-list suppression is mobile-only.
+      // Desktop and web always notify for inactive chats; this chat-list suppression is mobile-only (its
+      // "Send Notifications on Chat List" toggle is hidden on desktop and web).
       if (!kIsDesktop &&
+          !kIsWeb &&
           ChatsSvc.activeChat == null &&
           NavigationSvc.onChatList &&
           !SettingsSvc.settings.notifyOnChatList.value) {

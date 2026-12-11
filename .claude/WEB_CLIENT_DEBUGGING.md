@@ -860,6 +860,20 @@ Testing gotcha: when the Chrome window is covered or minimised, `document.visibi
 `"hidden"` and Chrome stops producing frames — Flutter menus freeze mid-animation and clicks can't be
 checked visually. Check visibility before trusting a "nothing happened" screenshot.
 
+### Notifications and auto mark-read while the window isn't focused — fixed, not live-verified
+
+- `LifecycleService.isAlive` on web used only `document.hidden`, so a visible but unfocused window (or a PWA that
+  isn't the active window) counted as in use: messages in the open chat never notified and were marked read on the
+  server, silencing the user's iPhone. Web now tracks focus from Flutter's lifecycle events (the web engine maps
+  window `blur` to `inactive` and `focus` to `resumed`) and sets the active chat dead on `inactive`. Focusing again
+  fires `resumed`, which marks the active chat read via `StartupTasks.onAppResume`.
+- `tryCreateNewMessageNotification` applied the mobile-only chat-list suppression on web, where its
+  "Send Notifications on Chat List" toggle is hidden, so nothing notified with no chat open. Now skipped on web.
+- `<link rel="manifest">` gets `crossorigin="use-credentials"`: Chrome fetches manifests without cookies, so behind
+  Cloudflare Access the manifest request hit the login page and Chrome made a plain shortcut instead of an installed
+  PWA (notifications then show as Chrome's). Reinstall the PWA after deploying.
+- If notifications still never appear, first check OS-level notification permission for the browser.
+
 ## Suggested order to keep working
 
 1. ~~Verify the chat-list sort fix live, commit, push.~~ Done.
