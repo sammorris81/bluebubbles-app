@@ -152,8 +152,11 @@ class _TabletModeWrapperState extends State<TabletModeWrapper> with ThemeHelpers
                                 ),
                               ),
                               onPanUpdate: (DragUpdateDetails details) {
+                                // Held at the minimum width too, so dragging back out moves the divider at once
+                                final double minRatio = min(
+                                    max(widget.minRatio, (widget.minWidthLeft ?? 0) / _maxWidth!), widget.maxRatio);
                                 _ratio.value = (_ratio.value + (details.delta.dx / _maxWidth!))
-                                    .clamp(widget.minRatio, widget.maxRatio);
+                                    .clamp(minRatio, widget.maxRatio);
                                 NavigationSvc.listener.refresh();
                               },
                             ),

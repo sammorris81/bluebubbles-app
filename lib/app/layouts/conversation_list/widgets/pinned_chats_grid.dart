@@ -6,6 +6,7 @@ import 'package:bluebubbles/app/layouts/conversation_list/widgets/pin_drag/drop_
 import 'package:bluebubbles/app/layouts/conversation_list/widgets/pin_drag/pin_drag_controller.dart';
 import 'package:bluebubbles/app/layouts/conversation_list/widgets/pin_drag/pin_grid_slot.dart';
 import 'package:bluebubbles/app/layouts/conversation_list/widgets/pin_drag/pin_placeholder.dart';
+import 'package:bluebubbles/app/layouts/conversation_list/widgets/pinned_chats_layout.dart';
 import 'package:bluebubbles/app/layouts/conversation_list/widgets/tile/conversation_tile.dart';
 import 'package:bluebubbles/database/models.dart';
 import 'package:bluebubbles/helpers/helpers.dart';
@@ -31,8 +32,7 @@ class PinnedChatsGrid extends StatefulWidget {
 }
 
 class _PinnedChatsGridState extends State<PinnedChatsGrid> {
-  // PageView horizontal padding (8 each side)
-  static const double _pageHPadding = 16.0;
+  static const double _pageHPadding = PinnedChatsLayout.pageHPadding;
 
   // Where a tile draws its avatar: AnimatedContainer margin (top: 1) + padding (top: 4)
   static const double _tileAvatarTop = 5.0;
@@ -69,15 +69,14 @@ class _PinnedChatsGridState extends State<PinnedChatsGrid> {
 
   /// A pin tile's avatar size and footprint for [colCount] columns across [maxWidth].
   static ({double avatar, double width, double height}) _tileSize(BuildContext context, double maxWidth, int colCount) {
-    // Horizontal overhead per tile: margins (4+4) + padding (8+8) + extra gap
-    const double tileHOverhead = 30.0;
+    const double tileHOverhead = PinnedChatsLayout.tileHOverhead;
     // Vertical overhead per tile: AnimatedContainer margins (top:1) + padding (4+2)
     //   + ChatTitle fixed padding (top:6 + bottom:4)
     const double tileVOverhead = 17.0;
     // Extra per-row safety margin so real-device font/DPI variance can't make the
     // estimate come in short and let the last row bleed into the space below it.
     const double tileVSafetyBuffer = 4.0;
-    final double avatar = min((maxWidth - _pageHPadding - colCount * tileHOverhead) / colCount, 120.0);
+    final double avatar = PinnedChatsLayout.avatarSize(maxWidth, colCount);
     final TextStyle style = context.theme.textTheme.bodyMedium!;
     final double textHeight = (style.height ?? 1.2) * (style.fontSize ?? 14);
     return (
@@ -148,13 +147,18 @@ class _PinnedChatsGridState extends State<PinnedChatsGrid> {
               ? SettingsSvc.settings.pinColumnsLandscape.value
               : SettingsSvc.settings.pinColumnsPortrait.value;
           // How a drag shows them: its previewed order, without a pin dragged off them.
-          return Obx(() => _buildPins(context, pinned, rowCount: rowCount, colCount: colCount));
+          return Obx(() => _buildPins(context, pinned, maxRowCount: rowCount, maxColCount: colCount));
         }),
       ),
     );
   }
 
-  Widget _buildPins(BuildContext context, List<Chat> pinned, {required int rowCount, required int colCount}) {
+  /// On web the columns follow the list's width, so a narrower list wraps its pins onto more rows; elsewhere the
+  /// column count setting holds.
+  static int _fitColumns(double maxWidth, int colCount) =>
+      kIsWeb ? PinnedChatsLayout.fitColumns(maxWidth, colCount) : colCount;
+
+  Widget _buildPins(BuildContext context, List<Chat> pinned, {required int maxRowCount, required int maxColCount}) {
     final left = drag.leftPinsGuid;
     final ordered = drag.ordered(pinned);
     final chats = left == null ? ordered : ordered.where((c) => c.guid != left).toList();
@@ -165,7 +169,7 @@ class _PinnedChatsGridState extends State<PinnedChatsGrid> {
       return Padding(
         padding: const EdgeInsets.only(top: 6, bottom: 2),
         child: LayoutBuilder(builder: (context, constraints) {
-          final tile = _tileSize(context, constraints.maxWidth, colCount);
+          final tile = _tileSize(context, constraints.maxWidth, _fitColumns(constraints.maxWidth, maxColCount));
           return _dropZone(
             pinned,
             PinPlaceholder(avatarSize: tile.avatar, avatarTop: _tileAvatarTop, height: tile.height),
@@ -180,11 +184,14 @@ class _PinnedChatsGridState extends State<PinnedChatsGrid> {
       // given device (font metrics can vary enough to make the estimate come in short).
       padding: const EdgeInsets.only(top: 6, bottom: 2),
       child: LayoutBuilder(builder: (context, constraints) {
+        final int colCount = _fitColumns(constraints.maxWidth, maxColCount);
         final tile = _tileSize(context, constraints.maxWidth, colCount);
         _reportAvatarSize(tile.avatar);
         if (NavigationSvc.isAvatarOnly(context)) return _buildAvatarOnly(context, chats);
 
         final int pinCount = chats.length;
+        // On web every pin shows on one page, wrapping onto as many rows as it takes, like iMessage.
+        final int rowCount = kIsWeb ? max(1, (pinCount / colCount).ceil()) : maxRowCount;
         final int usedRowCount = min((pinCount / colCount).ceil(), rowCount);
         final int maxOnPage = rowCount * colCount;
         final int pageCount = (pinCount / maxOnPage).ceil();
@@ -252,17 +259,27 @@ class _PinnedChatsGridState extends State<PinnedChatsGrid> {
   }) {
     final int start = pageIndex * maxOnPage;
     final List<Chat> pageChats = chats.sublist(start, min(start + maxOnPage, chats.length));
-    final double rowInset = singleRow ? max(0, (pageWidth - pageChats.length * tile.width) / 2) : 0;
+    // A single row is centered everywhere; on web every row is, so a part-filled last row sits in the middle.
+    double rowInset(int row) => singleRow || kIsWeb
+        ? PinnedChatsLayout.rowInset(
+            row: row,
+            count: pageChats.length,
+            colCount: colCount,
+            tileWidth: tile.width,
+            pageWidth: pageWidth,
+          )
+        : 0;
+    final double firstRowInset = rowInset(0);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: _pageHPadding / 2),
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          if (pageIndex == 0 && rowInset > 0)
+          if (pageIndex == 0 && firstRowInset > 0)
             Positioned(
               left: 0,
               top: 0,
-              width: rowInset,
+              width: firstRowInset,
               height: tile.height,
               child: _dropZone(pinned, const SizedBox.expand(), start: true),
             ),
@@ -271,7 +288,7 @@ class _PinnedChatsGridState extends State<PinnedChatsGrid> {
               key: ValueKey(chat.guid),
               duration: PinDragController.slide,
               curve: Curves.easeOutCubic,
-              left: rowInset + (slot % colCount) * tile.width,
+              left: rowInset(slot ~/ colCount) + (slot % colCount) * tile.width,
               top: (slot ~/ colCount) * tile.height,
               width: tile.width,
               child: PinGridSlot(

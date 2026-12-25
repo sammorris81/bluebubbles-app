@@ -303,8 +303,9 @@ class _ConversationListState extends CustomState<ConversationList, void, Convers
       resizeToAvoidBottomInset: false,
       body: TabletModeWrapper(
         initialRatio: 0.4,
-        minWidthLeft: kIsDesktop || kIsWeb ? 150 : null,
-        minRatio: kIsDesktop || kIsWeb ? 0.1 : 0.33,
+        // On web the list narrows to its avatars alone (avatar-only mode starts below 200)
+        minWidthLeft: kIsWeb ? 110 : (kIsDesktop ? 150 : null),
+        minRatio: kIsWeb ? 0 : (kIsDesktop ? 0.1 : 0.33),
         maxRatio: 0.5,
         allowResize: true,
         rightOpen: NavigationSvc.chatPaneOpen,
