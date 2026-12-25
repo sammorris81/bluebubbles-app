@@ -589,6 +589,12 @@ class ChatState {
     }
   }
 
+  /// Recompute the message-preview subtitle, e.g. after contacts load and the sender's name becomes known.
+  void refreshSubtitle() {
+    final message = latestMessage.value ?? chat.dbLatestMessage.target;
+    if (message != null) updateSubtitleInternal(_computeSubtitle(message));
+  }
+
   /// Redact message preview text when [hideMessageContent] is enabled.
   void redactMessageContent() {
     if (!SettingsSvc.settings.redactedMode.value) return;

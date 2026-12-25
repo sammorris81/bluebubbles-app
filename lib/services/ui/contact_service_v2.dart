@@ -359,6 +359,10 @@ class ContactServiceV2 {
 
     if (refreshed.isEmpty) return;
     HandleSvc.updateHandleStates(refreshed.values.toList());
+    // Chat-list previews ("Adam liked …") were built before the contacts arrived; rebuild them with names.
+    for (final state in ChatsSvc.chatStates.values) {
+      state.refreshSubtitle();
+    }
     ChatsSvc.notifyChatListChanged();
     Logger.info('[ContactServiceV2] Refreshed ${refreshed.length} web handle states after contact sync');
   }
